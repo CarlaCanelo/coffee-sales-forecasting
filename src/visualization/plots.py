@@ -4,11 +4,24 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
+import matplotlib.patches as mpatches
 import seaborn as sns
 from typing import Optional
 
-PALETTE = "husl"
 FIGSIZE_DEFAULT = (12, 5)
+
+# Cores fixas por produto — mantidas consistentes em todos os gráficos
+PRODUCT_COLORS: dict[str, str] = {
+    "Americano":           "#1f77b4",  # azul
+    "Americano with Milk": "#ff7f0e",  # laranja
+    "Cappuccino":          "#2ca02c",  # verde
+    "Cocoa":               "#d62728",  # vermelho
+    "Cortado":             "#9467bd",  # roxo
+    "Espresso":            "#8c564b",  # marrom
+    "Hot Chocolate":       "#e377c2",  # rosa
+    "Latte":               "#bcbd22",  # amarelo-verde
+}
+_FALLBACK_COLOR = "#888888"
 
 
 def plot_revenue_by_product(
@@ -23,7 +36,7 @@ def plot_revenue_by_product(
     )
     if ax is None:
         _, ax = plt.subplots(figsize=(10, 5))
-    colors = sns.color_palette(PALETTE, len(revenue))
+    colors = [PRODUCT_COLORS.get(p, _FALLBACK_COLOR) for p in revenue.index]
     revenue.plot(kind="barh", ax=ax, color=colors)
     ax.set_title("Receita Total por Produto", fontsize=14, fontweight="bold")
     ax.set_xlabel("Receita (R$)")
@@ -74,9 +87,11 @@ def plot_abc_curve(
     ax.set_xlabel("Produto")
     ax.set_ylabel("Participação na Receita (%)")
     ax.tick_params(axis="x", rotation=30)
-    for cls, color in colors.items():
-        ax.bar([], [], color=color, alpha=0.8, label=f"Classe {cls}")
-    ax.legend(loc="upper left")
+    handles = [
+        mpatches.Patch(facecolor=color, alpha=0.8, label=f"Classe {cls}")
+        for cls, color in colors.items()
+    ]
+    ax.legend(handles=handles, loc="upper left")
     return ax
 
 
@@ -153,7 +168,7 @@ def plot_monthly_comparison(
     """Barras com previsão mensal por produto, com intervalos de confiança."""
     if ax is None:
         _, ax = plt.subplots(figsize=(11, 5))
-    colors = sns.color_palette(PALETTE, len(monthly_df))
+    colors = [PRODUCT_COLORS.get(p, _FALLBACK_COLOR) for p in monthly_df["coffee_name"]]
     ax.bar(
         monthly_df["coffee_name"],
         monthly_df["predicted_quantity"],
