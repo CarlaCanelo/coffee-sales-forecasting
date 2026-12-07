@@ -120,4 +120,5 @@ Veja o diagrama e detalhes em [`docs/architecture.md`](docs/architecture.md).
 
 ## ✍️ Autor
 
-Desenvolvido como parte de processo seletivo para Cientista de Dados Sênior — área de Vendas.
+Desenvolvido como parte de processo seletivo para Cientista de Dados Sênior — área de Vendas, com apoio do Claude Sonnet 4.6.
+

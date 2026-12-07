@@ -1,0 +1,27 @@
+# Coverage
+.coverage
+
+# Data
+data/index_1.csv
+
+# Jupyter
+notebooks/.ipynb_checkpoints/
+
+# Python cache
+src/__pycache__/
+src/data/__pycache__/
+src/features/__pycache__/
+src/models/__pycache__/
+src/visualization/__pycache__/
+tests/__pycache__/
+__pycache__/
+*.pyc
+*.pyo
+
+# Environments
+.venv/
+venv/
+.env
+
+# Pytest
+.pytest_cache/
