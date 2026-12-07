@@ -4,24 +4,41 @@ import pandas as pd
 import numpy as np
 from typing import Any
 
+# Produtos de baixo volume (Classe B/C) se beneficiam de sazonalidade aditiva:
+# modo multiplicativo amplifica ruído quando a tendência está próxima de zero.
+_ADDITIVE_PRODUCTS = {"Espresso", "Cortado", "Hot Chocolate", "Cocoa"}
+
 
 class ProphetForecaster:
     """
     Wrapper para treinamento e previsão por produto usando Facebook Prophet.
 
-    Treina um modelo Prophet independente para cada produto (SKU),
-    estratégia recomendada quando os produtos possuem padrões distintos.
+    Treina um modelo Prophet independente para cada produto (SKU).
+    O modo de sazonalidade é escolhido automaticamente por produto:
+    - 'multiplicative': produtos de alto volume (Classe A) — sazonalidade
+      proporcional à tendência, mais realista quando o volume é estavel.
+    - 'additive': produtos de baixo volume (Classe B/C) — evita amplificar
+      ruído quando a tendência está próxima de zero.
     """
 
     def __init__(
         self,
         seasonality_mode: str = "multiplicative",
         yearly_seasonality: bool = False,
+        additive_products: set[str] | None = None,
     ):
         self.seasonality_mode = seasonality_mode
         self.yearly_seasonality = yearly_seasonality
+        # Permite sobrescrever o conjunto padrão via parâmetro
+        self.additive_products = (
+            additive_products if additive_products is not None else _ADDITIVE_PRODUCTS
+        )
         self.models_: dict[str, Any] = {}
-        self.forecasts_: dict[str, pd.DataFrame] = {}
+        self.seasonality_modes_used_: dict[str, str] = {}
+
+    def _seasonality_mode_for(self, product: str) -> str:
+        """Retorna o modo de sazonalidade adequado para o produto."""
+        return "additive" if product in self.additive_products else self.seasonality_mode
 
     def fit(
         self,
@@ -42,16 +59,17 @@ class ProphetForecaster:
 
         products = df_daily["coffee_name"].unique()
         for product in products:
+            mode = self._seasonality_mode_for(product)
+            self.seasonality_modes_used_[product] = mode
+
             series = (
-                df_daily[df_daily["coffee_name"] == product][
-                    ["date", target_col]
-                ]
+                df_daily[df_daily["coffee_name"] == product][["date", target_col]]
                 .rename(columns={"date": "ds", target_col: "y"})
                 .sort_values("ds")
                 .reset_index(drop=True)
             )
             model = Prophet(
-                seasonality_mode=self.seasonality_mode,
+                seasonality_mode=mode,
                 yearly_seasonality=self.yearly_seasonality,
                 weekly_seasonality=True,
                 daily_seasonality=False,
@@ -71,12 +89,9 @@ class ProphetForecaster:
         """
         all_forecasts = []
         for product, model in self.models_.items():
-            future = model.make_future_dataframe(
-                periods=horizon_days, freq="D"
-            )
+            future = model.make_future_dataframe(periods=horizon_days, freq="D")
             forecast = model.predict(future)
-            cols = ["ds", "yhat", "yhat_lower", "yhat_upper"]
-            forecast = forecast[cols].tail(horizon_days)
+            forecast = forecast[["ds", "yhat", "yhat_lower", "yhat_upper"]].tail(horizon_days)
             forecast["yhat"] = forecast["yhat"].clip(lower=0)
             forecast["yhat_lower"] = forecast["yhat_lower"].clip(lower=0)
             forecast["coffee_name"] = product
@@ -96,6 +111,13 @@ class ProphetForecaster:
             .sort_values("predicted_quantity", ascending=False)
         )
         return monthly
+
+    def get_seasonality_modes(self) -> pd.DataFrame:
+        """Retorna o modo de sazonalidade usado por produto (auditoria)."""
+        return pd.DataFrame(
+            list(self.seasonality_modes_used_.items()),
+            columns=["coffee_name", "seasonality_mode"],
+        )
 
 
 class XGBoostForecaster:
