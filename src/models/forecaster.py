@@ -13,13 +13,21 @@ class ProphetForecaster:
     estratégia recomendada quando os produtos possuem padrões distintos.
     """
 
-    def __init__(self, seasonality_mode: str = "multiplicative", yearly_seasonality: bool = False):
+    def __init__(
+        self,
+        seasonality_mode: str = "multiplicative",
+        yearly_seasonality: bool = False,
+    ):
         self.seasonality_mode = seasonality_mode
         self.yearly_seasonality = yearly_seasonality
         self.models_: dict[str, Any] = {}
         self.forecasts_: dict[str, pd.DataFrame] = {}
 
-    def fit(self, df_daily: pd.DataFrame, target_col: str = "quantity") -> "ProphetForecaster":
+    def fit(
+        self,
+        df_daily: pd.DataFrame,
+        target_col: str = "quantity",
+    ) -> "ProphetForecaster":
         """
         Treina um modelo Prophet para cada produto.
 
@@ -35,7 +43,9 @@ class ProphetForecaster:
         products = df_daily["coffee_name"].unique()
         for product in products:
             series = (
-                df_daily[df_daily["coffee_name"] == product][["date", target_col]]
+                df_daily[df_daily["coffee_name"] == product][
+                    ["date", target_col]
+                ]
                 .rename(columns={"date": "ds", target_col: "y"})
                 .sort_values("ds")
                 .reset_index(drop=True)
@@ -61,9 +71,12 @@ class ProphetForecaster:
         """
         all_forecasts = []
         for product, model in self.models_.items():
-            future = model.make_future_dataframe(periods=horizon_days, freq="D")
+            future = model.make_future_dataframe(
+                periods=horizon_days, freq="D"
+            )
             forecast = model.predict(future)
-            forecast = forecast[["ds", "yhat", "yhat_lower", "yhat_upper"]].tail(horizon_days)
+            cols = ["ds", "yhat", "yhat_lower", "yhat_upper"]
+            forecast = forecast[cols].tail(horizon_days)
             forecast["yhat"] = forecast["yhat"].clip(lower=0)
             forecast["yhat_lower"] = forecast["yhat_lower"].clip(lower=0)
             forecast["coffee_name"] = product
@@ -91,7 +104,12 @@ class XGBoostForecaster:
     Treinado no nível diário com encoding de produto (one-hot).
     """
 
-    def __init__(self, n_estimators: int = 300, learning_rate: float = 0.05, max_depth: int = 5):
+    def __init__(
+        self,
+        n_estimators: int = 300,
+        learning_rate: float = 0.05,
+        max_depth: int = 5,
+    ):
         self.n_estimators = n_estimators
         self.learning_rate = learning_rate
         self.max_depth = max_depth

@@ -38,18 +38,30 @@ class TestAddLagFeatures:
 
     def test_lag1_is_shifted_by_one(self, daily_df):
         result = add_lag_features(daily_df, lags=[1])
-        latte = result[result["coffee_name"] == "Latte"].sort_values("date").reset_index(drop=True)
+        latte = (
+            result[result["coffee_name"] == "Latte"]
+            .sort_values("date")
+            .reset_index(drop=True)
+        )
         assert latte.loc[1, "quantity_lag_1d"] == latte.loc[0, "quantity"]
 
     def test_first_row_lag_is_nan(self, daily_df):
         result = add_lag_features(daily_df, lags=[1])
-        latte_first = result[result["coffee_name"] == "Latte"].sort_values("date").iloc[0]
+        latte_first = (
+            result[result["coffee_name"] == "Latte"]
+            .sort_values("date")
+            .iloc[0]
+        )
         assert pd.isna(latte_first["quantity_lag_1d"])
 
     def test_does_not_mix_products(self, daily_df):
-        """Primeiro Americano não deve herdar lag do Latte — sem vaza leakage entre produtos."""
+        """Primeiro Americano não deve herdar lag do Latte."""
         result = add_lag_features(daily_df, lags=[1])
-        americano_first = result[result["coffee_name"] == "Americano"].sort_values("date").iloc[0]
+        americano_first = (
+            result[result["coffee_name"] == "Americano"]
+            .sort_values("date")
+            .iloc[0]
+        )
         assert pd.isna(americano_first["quantity_lag_1d"])
 
 
@@ -65,11 +77,15 @@ class TestAddRollingFeatures:
 
     def test_rolling_uses_only_past_values(self, daily_df):
         """
-        Garante que rolling_mean em t usa apenas valores de t-7..t-1 (shift(1)).
-        Se uma linha com valor extremo for inserida em t, o rolling_mean de t
-        não deve se alterar.
+        Garante que rolling_mean em t usa só valores de t-7..t-1
+        (shift(1)). Se uma linha com valor extremo for inserida em t,
+        o rolling_mean de t não deve se alterar.
         """
-        df = daily_df[daily_df["coffee_name"] == "Latte"].sort_values("date").reset_index(drop=True)
+        df = (
+            daily_df[daily_df["coffee_name"] == "Latte"]
+            .sort_values("date")
+            .reset_index(drop=True)
+        )
         result_before = add_rolling_features(df.copy(), windows=[7])
 
         # Altera o valor na linha 10; rolling_mean da linha 10 não deve mudar
@@ -77,10 +93,9 @@ class TestAddRollingFeatures:
         df_modified.loc[10, "quantity"] = 9999
         result_after = add_rolling_features(df_modified, windows=[7])
 
-        assert result_before.loc[10, "quantity_rolling_mean_7d"] == pytest.approx(
-            result_after.loc[10, "quantity_rolling_mean_7d"], rel=1e-5
-        )
-
+        val_before = result_before.loc[10, "quantity_rolling_mean_7d"]
+        val_after = result_after.loc[10, "quantity_rolling_mean_7d"]
+        assert val_before == pytest.approx(val_after, rel=1e-5)
 
 class TestAddCalendarFeatures:
     def test_adds_day_of_week(self, daily_df):
@@ -109,8 +124,9 @@ class TestBuildXgboostFeatures:
 class TestBuildTrainTestFeatures:
     def test_no_leakage_in_test_lag_1d(self, daily_df):
         """
-        O lag_1d do 1º dia de teste deve ser igual ao valor do último dia de treino.
-        Verifica que a fronteira treino/teste é preservada corretamente.
+        O lag_1d do 1º dia de teste deve ser igual ao valor do
+        último dia de treino. Verifica que a fronteira treino/teste
+        é preservada corretamente.
         """
         cutoff = pd.Timestamp("2024-04-15")
         df_train = daily_df[daily_df["date"] <= cutoff].copy()
@@ -132,27 +148,33 @@ class TestBuildTrainTestFeatures:
                 .iloc[0]["quantity_lag_1d"]
             )
             assert first_test_lag == pytest.approx(last_train_qty), (
-                f"[{product}] lag_1d do 1º dia de teste deve ser o último valor de treino"
+                f"[{product}] lag_1d do 1º dia de teste deve ser "
+                "o último valor de treino"
             )
 
     def test_train_has_no_nan(self, daily_df):
         cutoff = pd.Timestamp("2024-04-15")
         df_train = daily_df[daily_df["date"] <= cutoff].copy()
         df_test = daily_df[daily_df["date"] > cutoff].copy()
-        feat_train, _ = build_train_test_features(df_train, df_test, lags=[1, 7], windows=[7])
+        feat_train, _ = build_train_test_features(
+            df_train, df_test, lags=[1, 7], windows=[7]
+        )
         assert feat_train.isnull().sum().sum() == 0
 
     def test_no_future_data_in_train_features(self, daily_df):
-        """Nenhuma feature de treino pode depender de datas posteriores ao cutoff."""
+        """Nenhuma feature de treino pode depender de datas após o cutoff."""
         cutoff = pd.Timestamp("2024-04-15")
         df_train = daily_df[daily_df["date"] <= cutoff].copy()
         df_test = daily_df[daily_df["date"] > cutoff].copy()
-        feat_train, _ = build_train_test_features(df_train, df_test, lags=[1], windows=[7])
-        # Altera todos os valores de teste para 9999
+        feat_train, _ = build_train_test_features(
+            df_train, df_test, lags=[1], windows=[7]
+        )
         df_test_corrupted = df_test.copy()
         df_test_corrupted["quantity"] = 9999
-        feat_train_check, _ = build_train_test_features(df_train, df_test_corrupted, lags=[1], windows=[7])
-        # Features de treino devem ser idênticas — teste não pode influenciar treino
+        feat_train_check, _ = build_train_test_features(
+            df_train, df_test_corrupted, lags=[1], windows=[7]
+        )
+        # Features de treino devem ser idênticas
         pd.testing.assert_frame_equal(
             feat_train.reset_index(drop=True),
             feat_train_check.reset_index(drop=True),

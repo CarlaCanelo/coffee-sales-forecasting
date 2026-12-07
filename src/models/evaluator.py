@@ -14,18 +14,32 @@ def root_mean_squared_error(y_true: np.ndarray, y_pred: np.ndarray) -> float:
     return float(np.sqrt(np.mean((y_true - y_pred) ** 2)))
 
 
-def mean_absolute_percentage_error(y_true: np.ndarray, y_pred: np.ndarray, epsilon: float = 1e-8) -> float:
+def mean_absolute_percentage_error(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    epsilon: float = 1e-8,
+) -> float:
     """MAPE — erro percentual absoluto médio. Ignora zeros no denominador."""
     mask = np.abs(y_true) > epsilon
-    return float(np.mean(np.abs((y_true[mask] - y_pred[mask]) / y_true[mask])) * 100)
+    pct_errors = np.abs(
+        (y_true[mask] - y_pred[mask]) / y_true[mask]
+    )
+    return float(np.mean(pct_errors) * 100)
 
 
-def weighted_absolute_percentage_error(y_true: np.ndarray, y_pred: np.ndarray) -> float:
+def weighted_absolute_percentage_error(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+) -> float:
     """
     WAPE — erro percentual absoluto ponderado.
-    Preferível ao MAPE em séries com zeros ou baixo volume, pois pondera pelo total real.
+    Preferível ao MAPE em séries com zeros ou baixo volume,
+    pois pondera pelo total real.
     """
-    return float(np.sum(np.abs(y_true - y_pred)) / (np.sum(np.abs(y_true)) + 1e-8) * 100)
+    abs_errors = np.sum(np.abs(y_true - y_pred))
+    return float(
+        abs_errors / (np.sum(np.abs(y_true)) + 1e-8) * 100
+    )
 
 
 def evaluate_all(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:

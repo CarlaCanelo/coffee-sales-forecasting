@@ -69,7 +69,8 @@ def aggregate_daily_by_product(df: pd.DataFrame) -> pd.DataFrame:
         .agg(quantity=("money", "count"), revenue=("money", "sum"))
         .reset_index()
     )
-    # Garante que todos os produtos apareçam em todos os dias (preenche 0 onde não houve venda)
+    # Garante que todos os produtos apareçam em todos os dias
+    # (preenche 0 onde não houve venda)
     full_index = pd.MultiIndex.from_product(
         [daily["date"].unique(), daily["coffee_name"].unique()],
         names=["date", "coffee_name"],
@@ -83,7 +84,9 @@ def aggregate_daily_by_product(df: pd.DataFrame) -> pd.DataFrame:
     return daily
 
 
-def run_preprocessing_pipeline(path: str | Path = DEFAULT_DATA_PATH) -> tuple[pd.DataFrame, pd.DataFrame]:
+def run_preprocessing_pipeline(
+    path: str | Path = DEFAULT_DATA_PATH,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Executa o pipeline completo de pré-processamento.
 

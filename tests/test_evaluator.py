@@ -30,7 +30,9 @@ class TestMetrics:
     def test_rmse_simple(self):
         y_true = np.array([3.0, 4.0])
         y_pred = np.array([0.0, 0.0])
-        assert root_mean_squared_error(y_true, y_pred) == pytest.approx(np.sqrt((9 + 16) / 2))
+        expected = np.sqrt((9 + 16) / 2)
+        result = root_mean_squared_error(y_true, y_pred)
+        assert result == pytest.approx(expected)
 
     def test_mape_perfect(self):
         y = np.array([10.0, 20.0, 30.0])
@@ -40,7 +42,9 @@ class TestMetrics:
         y_true = np.array([0.0, 10.0])
         y_pred = np.array([5.0, 10.0])
         # Só o segundo elemento é considerado; resultado deve ser 0
-        assert mean_absolute_percentage_error(y_true, y_pred) == pytest.approx(0.0)
+        assert mean_absolute_percentage_error(
+            y_true, y_pred
+        ) == pytest.approx(0.0)
 
     def test_wape_perfect(self):
         y = np.array([10.0, 20.0])
@@ -69,4 +73,7 @@ class TestEvaluatePerProduct:
             "predicted": [10.0, 8.0],
         })
         result = evaluate_per_product(df)
-        assert {"coffee_name", "MAE", "RMSE", "MAPE (%)", "WAPE (%)"}.issubset(result.columns)
+        expected_cols = {
+            "coffee_name", "MAE", "RMSE", "MAPE (%)", "WAPE (%)"
+        }
+        assert expected_cols.issubset(result.columns)

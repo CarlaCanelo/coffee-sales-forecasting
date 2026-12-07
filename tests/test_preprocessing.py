@@ -84,7 +84,10 @@ class TestAggregateDailyByProduct:
     def test_output_has_expected_columns(self, raw_df):
         df = clean_data(parse_datetime_columns(raw_df))
         result = aggregate_daily_by_product(df)
-        assert {"date", "coffee_name", "quantity", "revenue"}.issubset(result.columns)
+        expected_cols = {
+            "date", "coffee_name", "quantity", "revenue"
+        }
+        assert expected_cols.issubset(result.columns)
 
     def test_quantity_matches_transaction_count(self, raw_df):
         df = clean_data(parse_datetime_columns(raw_df))

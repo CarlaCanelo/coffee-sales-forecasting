@@ -4,7 +4,11 @@ import pandas as pd
 import numpy as np
 
 
-def add_lag_features(df: pd.DataFrame, target_col: str = "quantity", lags: list[int] | None = None) -> pd.DataFrame:
+def add_lag_features(
+    df: pd.DataFrame,
+    target_col: str = "quantity",
+    lags: list[int] | None = None,
+) -> pd.DataFrame:
     """
     Adiciona features de lag ao dataframe diário por produto.
 
@@ -83,13 +87,15 @@ def build_train_test_features(
 
     Estratégia
     ----------
-    Lags e médias móveis são calculados sobre a série combinada (treino + teste),
-    ordenada por data. Isso é **necessário** para que as primeiras linhas do teste
-    tenham lags válidos (ex: lag_1d do 1º dia de teste = último dia de treino).
+    Lags e médias móveis são calculados sobre a série combinada
+    (treino + teste), ordenada por data. Isso é **necessário** para
+    que as primeiras linhas do teste tenham lags válidos
+    (ex: lag_1d do 1º dia de teste = último dia de treino).
 
-    A proteção contra leakage é garantida pelo `shift(≥1)` em todas as operações:
-    cada linha em t só enxerga valores de t-1 ou anteriores — nunca o seu próprio
-    valor ou datas futuras. O split por data é feito após o cálculo.
+    A proteção contra leakage é garantida pelo `shift(≥1)` em todas
+    as operações: cada linha em t só enxerga valores de t-1 ou
+    anteriores — nunca o seu próprio valor ou datas futuras.
+    O split por data é feito após o cálculo.
 
     Parameters
     ----------
@@ -109,13 +115,18 @@ def build_train_test_features(
         .reset_index(drop=True)
     )
 
-    df_combined = add_lag_features(df_combined, target_col=target_col, lags=lags)
-    df_combined = add_rolling_features(df_combined, target_col=target_col, windows=windows)
+    df_combined = add_lag_features(
+        df_combined, target_col=target_col, lags=lags
+    )
+    df_combined = add_rolling_features(
+        df_combined, target_col=target_col, windows=windows
+    )
     df_combined = add_calendar_features(df_combined)
 
     df_combined["date"] = pd.to_datetime(df_combined["date"])
 
-    # Separa de volta — dropna apenas no treino (linhas iniciais sem histórico suficiente)
+    # Separa de volta — dropna apenas no treino
+    # (linhas iniciais sem histórico suficiente)
     df_feat_train = (
         df_combined[df_combined["date"] <= cutoff]
         .dropna()
