@@ -6,7 +6,7 @@ O dataset não está incluído neste repositório. Faça o download diretamente 
 
 1. Acesse: https://www.kaggle.com/datasets/ihelon/coffee-sales
 2. Clique em **Download**
-3. Extraia e salve o arquivo como `data/coffee_sales.csv`
+3. Extraia e salve o arquivo `index_1.csv`, com mais dados, na pasta `data/`. Pode manter este nome.
 
 ### Alternativa via CLI do Kaggle
 
@@ -28,7 +28,7 @@ Após o download, a pasta `data/` deve conter:
 ```
 data/
 ├── README.md          (este arquivo)
-└── coffee_sales.csv   (dataset bruto)
+└── index_1.csv        (dataset bruto)
 ```
 
 ## Schema
