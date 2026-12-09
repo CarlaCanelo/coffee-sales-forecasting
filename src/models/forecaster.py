@@ -4,8 +4,6 @@ import pandas as pd
 import numpy as np
 from typing import Any
 
-# Produtos de baixo volume (Classe B/C) se beneficiam de sazonalidade aditiva:
-# modo multiplicativo amplifica ruído quando a tendência está próxima de zero.
 _ADDITIVE_PRODUCTS = {"Espresso", "Cortado", "Hot Chocolate", "Cocoa"}
 
 
@@ -51,8 +49,7 @@ class ProphetForecaster:
 
     Treina um modelo Prophet independente para cada produto (SKU).
     O modo de sazonalidade é escolhido automaticamente por produto:
-    - 'multiplicative': produtos de alto volume (Classe A) — sazonalidade
-      proporcional à tendência, mais realista quando o volume é estável.
+    - 'multiplicative': produtos de alto volume (Classe A).
     - 'additive': produtos de baixo volume (Classe B/C) — evita amplificar
       ruído quando a tendência está próxima de zero.
     """
@@ -72,28 +69,16 @@ class ProphetForecaster:
         self.seasonality_modes_used_: dict[str, str] = {}
 
     def _seasonality_mode_for(self, product: str) -> str:
-        """Retorna o modo de sazonalidade adequado para o produto."""
         return "additive" if product in self.additive_products else self.seasonality_mode
 
-    def fit(
-        self,
-        df_daily: pd.DataFrame,
-        target_col: str = "quantity",
-    ) -> "ProphetForecaster":
-        """
-        Treina um modelo Prophet para cada produto.
-
-        Parameters
-        ----------
-        df_daily : DataFrame com colunas [date, coffee_name, <target_col>]
-        """
+    def fit(self, df_daily: pd.DataFrame, target_col: str = "quantity") -> "ProphetForecaster":
+        """Treina um modelo Prophet para cada produto."""
         try:
             from prophet import Prophet
         except ImportError as e:
             raise ImportError("Instale prophet: pip install prophet") from e
 
-        products = df_daily["coffee_name"].unique()
-        for product in products:
+        for product in df_daily["coffee_name"].unique():
             mode = self._seasonality_mode_for(product)
             self.seasonality_modes_used_[product] = mode
             series = (
@@ -133,17 +118,52 @@ class ProphetForecaster:
             all_forecasts.append(forecast)
         return pd.concat(all_forecasts, ignore_index=True)
 
-    def get_monthly_forecast(self, horizon_days: int = 30) -> pd.DataFrame:
-        """Agrega a previsão diária em totais mensais por produto."""
+    def get_monthly_forecast(
+        self,
+        horizon_days: int = 30,
+        safety_floor_pct: float = 0.20,
+    ) -> pd.DataFrame:
+        """
+        Agrega a previsão diária em totais mensais por produto.
+
+        Para produtos de baixo volume, o IC lower bound do Prophet colapsa
+        para zero após o clip (a distribuição de incerteza cruza o zero
+        quando a média diária é próxima de zero). Isso é matematicamente
+        correto mas operacionalmente inútil — "repor 0 unidades" não é
+        uma recomendação acionável.
+
+        O parâmetro `safety_floor_pct` garante que o mínimo recomendado
+        nunca caia abaixo de X% da previsão central, funcionando como
+        estoque de segurança baseado em dados:
+
+            min_stock = max(predicted_lower, safety_floor_pct * predicted_quantity)
+
+        Valor padrão (20%) escolhido para ser conservador sem distorcer
+        os intervalos dos produtos Classe A, onde o IC já é significativo.
+
+        A solução definitiva seria usar `growth='logistic'` no Prophet com
+        `floor=0` e `cap` calibrado por produto — indicada como evolução
+        futura.
+
+        Parameters
+        ----------
+        safety_floor_pct : fração da previsão central usada como mínimo.
+                           0.20 = mínimo nunca abaixo de 20% do valor central.
+        """
         daily = self.predict(horizon_days=horizon_days)
         monthly = (
             daily.groupby("coffee_name")
-            .agg(predicted_quantity=("yhat", "sum"),
-                 predicted_lower=("yhat_lower", "sum"),
-                 predicted_upper=("yhat_upper", "sum"))
+            .agg(
+                predicted_quantity=("yhat", "sum"),
+                predicted_lower=("yhat_lower", "sum"),
+                predicted_upper=("yhat_upper", "sum"),
+            )
             .reset_index()
             .sort_values("predicted_quantity", ascending=False)
         )
+        # Aplica piso de segurança: evita lower=0 em produtos de baixo volume
+        floor = safety_floor_pct * monthly["predicted_quantity"]
+        monthly["predicted_lower"] = monthly[["predicted_lower"]].join(floor.rename("floor")).max(axis=1)
         return monthly
 
     def get_seasonality_modes(self) -> pd.DataFrame:
@@ -160,12 +180,7 @@ class XGBoostForecaster:
     Treinado no nível diário com encoding de produto (one-hot).
     """
 
-    def __init__(
-        self,
-        n_estimators: int = 300,
-        learning_rate: float = 0.05,
-        max_depth: int = 5,
-    ):
+    def __init__(self, n_estimators: int = 300, learning_rate: float = 0.05, max_depth: int = 5):
         self.n_estimators = n_estimators
         self.learning_rate = learning_rate
         self.max_depth = max_depth
@@ -193,8 +208,7 @@ class XGBoostForecaster:
 
     def predict(self, X: pd.DataFrame) -> np.ndarray:
         """Gera previsões. Retorna valores não-negativos."""
-        preds = self.model_.predict(X[self.feature_cols_])
-        return np.clip(preds, 0, None)
+        return np.clip(self.model_.predict(X[self.feature_cols_]), 0, None)
 
     def get_feature_importance(self) -> pd.DataFrame:
         """Retorna importância das features ordenada de forma decrescente."""
