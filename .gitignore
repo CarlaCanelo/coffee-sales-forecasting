@@ -6,6 +6,7 @@ data/index_1.csv
 
 # Jupyter
 notebooks/.ipynb_checkpoints/
+notebooks/.virtual_documents/
 
 # Python cache
 src/__pycache__/
