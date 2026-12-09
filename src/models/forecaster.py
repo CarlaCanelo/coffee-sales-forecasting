@@ -9,6 +9,42 @@ from typing import Any
 _ADDITIVE_PRODUCTS = {"Espresso", "Cortado", "Hot Chocolate", "Cocoa"}
 
 
+class MovingAverageBaseline:
+    """
+    Baseline de média móvel por produto.
+
+    Estratégia: prevê cada dia do teste como a média dos últimos `window`
+    dias do conjunto de treino. Valor constante por produto — sem
+    tendência nem sazonalidade.
+
+    Referência mínima: um modelo preditivo só justifica sua complexidade
+    se superar este baseline em WAPE nos produtos Classe A.
+    """
+
+    def __init__(self, window: int = 7):
+        self.window = window
+        self.last_mean_: dict[str, float] = {}
+
+    def fit(self, df_daily: pd.DataFrame, target_col: str = "quantity") -> "MovingAverageBaseline":
+        """Calcula a média dos últimos `window` dias por produto."""
+        for product, group in df_daily.groupby("coffee_name"):
+            series = group.sort_values("date")[target_col]
+            self.last_mean_[product] = float(series.tail(self.window).mean())
+        return self
+
+    def predict(self, df_test: pd.DataFrame, target_col: str = "quantity") -> pd.DataFrame:
+        """
+        Prevê cada dia do teste com o valor constante calculado no treino.
+
+        Returns
+        -------
+        DataFrame com colunas: date, coffee_name, actual, predicted
+        """
+        result = df_test[["date", "coffee_name", target_col]].copy()
+        result["predicted"] = result["coffee_name"].map(self.last_mean_).clip(lower=0)
+        return result.rename(columns={target_col: "actual"})
+
+
 class ProphetForecaster:
     """
     Wrapper para treinamento e previsão por produto usando Facebook Prophet.
@@ -16,7 +52,7 @@ class ProphetForecaster:
     Treina um modelo Prophet independente para cada produto (SKU).
     O modo de sazonalidade é escolhido automaticamente por produto:
     - 'multiplicative': produtos de alto volume (Classe A) — sazonalidade
-      proporcional à tendência, mais realista quando o volume é estavel.
+      proporcional à tendência, mais realista quando o volume é estável.
     - 'additive': produtos de baixo volume (Classe B/C) — evita amplificar
       ruído quando a tendência está próxima de zero.
     """
@@ -29,7 +65,6 @@ class ProphetForecaster:
     ):
         self.seasonality_mode = seasonality_mode
         self.yearly_seasonality = yearly_seasonality
-        # Permite sobrescrever o conjunto padrão via parâmetro
         self.additive_products = (
             additive_products if additive_products is not None else _ADDITIVE_PRODUCTS
         )
@@ -61,7 +96,6 @@ class ProphetForecaster:
         for product in products:
             mode = self._seasonality_mode_for(product)
             self.seasonality_modes_used_[product] = mode
-
             series = (
                 df_daily[df_daily["coffee_name"] == product][["date", target_col]]
                 .rename(columns={"date": "ds", target_col: "y"})
